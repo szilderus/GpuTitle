@@ -76,7 +76,7 @@ internal sealed class GpuBadge : Form
         {
             Text = label;
             var size = TextRenderer.MeasureText(label, Font);
-            Size = new Size(Math.Min(size.Width + Padding.Horizontal + 8, 420), size.Height + Padding.Vertical);
+            Size = new Size(Math.Clamp(size.Width + Padding.Horizontal + 8, 360, 600), size.Height + Padding.Vertical);
             Invalidate();
         }
         // Place just above the frame when possible. Maximized windows use the top center.

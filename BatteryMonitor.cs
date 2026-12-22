@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace GpuTitle;
 
-internal readonly record struct BatteryReading(int? Percent, double? DischargeWatts);
+internal readonly record struct BatteryReading(int? Percent, double? DischargeWatts, TimeSpan? RemainingTime, bool IsCharging, TimeSpan? TimeUntilFull);
 
 internal static class BatteryMonitor
 {
@@ -33,17 +33,35 @@ internal static class BatteryMonitor
     public static BatteryReading Read()
     {
         int? percent = null;
-        if (GetSystemPowerStatus(out var status) && status.BatteryFlag != 128 &&
-            status.BatteryFlag != 255 && status.BatteryLifePercent <= 100)
-            percent = status.BatteryLifePercent;
+        TimeSpan? remainingTime = null;
+        bool isCharging = false;
+        if (GetSystemPowerStatus(out var status) && status.BatteryFlag != 128 && status.BatteryFlag != 255)
+        {
+            isCharging = (status.BatteryFlag & 8) != 0;
+            if (status.BatteryLifePercent <= 100)
+                percent = status.BatteryLifePercent;
+            if (status.AcLineStatus == 0 && status.BatteryLifeTime != uint.MaxValue)
+                remainingTime = TimeSpan.FromSeconds(status.BatteryLifeTime);
+        }
 
         double? watts = null;
+        TimeSpan? timeUntilFull = null;
         // SystemBatteryState is information level 5. Rate is a signed value in mW.
         if (CallNtPowerInformation(5, 0, 0, out var state, (uint)Marshal.SizeOf<SystemBatteryState>()) == 0 &&
-            state.BatteryPresent != 0 && state.Discharging != 0 &&
-            state.Rate < 0 && state.Rate != int.MinValue)
-            watts = -(double)state.Rate / 1000;
+            state.BatteryPresent != 0)
+        {
+            if (state.Discharging != 0 && state.Rate < 0 && state.Rate != int.MinValue)
+                watts = -(double)state.Rate / 1000;
+            if (isCharging && state.Charging != 0 && state.Rate > 0 &&
+                state.MaxCapacity != 0 && state.MaxCapacity != uint.MaxValue &&
+                state.RemainingCapacity != uint.MaxValue && state.RemainingCapacity <= state.MaxCapacity)
+            {
+                double seconds = (double)(state.MaxCapacity - state.RemainingCapacity) * 3600 / state.Rate;
+                if (seconds < TimeSpan.MaxValue.TotalSeconds)
+                    timeUntilFull = TimeSpan.FromSeconds(seconds);
+            }
+        }
 
-        return new BatteryReading(percent, watts);
+        return new BatteryReading(percent, watts, remainingTime, isCharging, timeUntilFull);
     }
 }

@@ -28,9 +28,23 @@ internal static class Adapters
     private static T Method<T>(nint obj, int slot) where T : Delegate =>
         Marshal.GetDelegateForFunctionPointer<T>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(obj), slot * IntPtr.Size));
 
+    public static bool IsSoftware(string luid, Dictionary<string, string> adapters) =>
+        adapters.TryGetValue(luid, out var name) && name.StartsWith("Software renderer", StringComparison.Ordinal);
+
+    public static string Label(string? luid, Dictionary<string, string> adapters, bool fallback)
+    {
+        string? actual = luid == null ? null : adapters.GetValueOrDefault(luid);
+        if (actual != null && !actual.StartsWith("Software renderer", StringComparison.Ordinal)) return actual;
+        bool hasGpuZero = adapters.Values.Any(name => name.StartsWith("GPU 0 ·", StringComparison.Ordinal));
+        if (fallback && hasGpuZero)
+            return actual == null ? "GPU 0 (estimated)" : "GPU 0 (software fallback)";
+        return actual ?? (luid == null ? "GPU unknown" : $"Adapter {luid}");
+    }
+
     public static Dictionary<string, string> Read()
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        uint hardwareIndex = 0;
         var iid = new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
         if (CreateDXGIFactory1(ref iid, out var factory) < 0) return result;
         try
@@ -43,7 +57,10 @@ internal static class Adapters
                     if (Method<GetDesc>(adapter, 10)(adapter, out var desc) >= 0)
                     {
                         var key = $"{unchecked((uint)desc.AdapterLuid.High):X8}:{desc.AdapterLuid.Low:X8}";
-                        result[key] = $"GPU {index} · {desc.Description.Trim()}";
+                        // DXGI may enumerate a software renderer alongside physical GPUs.
+                        result[key] = (desc.Flags & 2) != 0
+                            ? $"Software renderer · {desc.Description.Trim()}"
+                            : $"GPU {hardwareIndex++} · {desc.Description.Trim()}";
                     }
                 }
                 finally { Marshal.Release(adapter); }

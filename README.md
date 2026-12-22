@@ -17,9 +17,9 @@ Install the .NET 8 SDK on Windows, then run from the repository root.
 dotnet run --project .\GpuTitle.csproj
 ```
 
-The monitor refreshes GPU activity every two seconds. A small, click-through badge follows the focused window near its top edge. It shows the last detected GPU or “GPU unknown” until activity is observed. On maximized windows the badge sits at the top center.
+The monitor refreshes GPU activity every two seconds. A small, click-through badge follows the focused window near its top edge. It shows the last detected GPU or “GPU unknown” until activity is observed. While the battery is charging, “Charging” replaces the enabled discharge and remaining-time readings; with remaining time enabled, an estimated time until full is also shown when capacity and charging rate are available. This estimate assumes the current charging rate continues and can change as charging slows. The battery percentage remains separately configurable. On maximized windows the badge sits at the top center. The optional “Hide overlay after 10 seconds” setting hides the badge after ten seconds and shows it again when focus changes to another window or the focused window moves or resizes. Moving or resizing restarts the ten-second countdown.
 
-The GPU Title window also puts the focused app and GPU in its own title, which can appear on its taskbar button when Windows shows taskbar labels. Minimize the monitor to keep that button available. Closing its window minimizes it. Use the tray menu to show the monitor, toggle the badge or title changes, or exit.
+The GPU Title window also puts the focused app and GPU in its own title, which can appear on its taskbar button when Windows shows taskbar labels. Minimizing or closing the monitor hides it to the notification area while monitoring continues. Double-click the tray icon or use its menu to show the monitor; the menu also lets you toggle the badge or title changes, or exit.
 
 Windows only permits a taskbar overlay on a button belonging to the calling application. GPU Title cannot add an overlay to another app’s taskbar button through the supported taskbar API. App grouping and taskbar label settings affect how the monitor’s own title appears.
 
